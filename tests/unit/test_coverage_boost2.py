@@ -215,17 +215,12 @@ class TestBaseAgentMethods:
 
     @pytest.mark.asyncio
     async def test_call_llm_circuit_breaker_open(self, agent):
-        import src.agents.base as base_mod
+        for _ in range(5):
+            agent._llm_circuit_breaker.record_failure()
 
-        original_state = base_mod._llm_circuit_breaker._state
-        base_mod._llm_circuit_breaker._state = "open"
-        base_mod._llm_circuit_breaker._last_failure_time = None
-
-        try:
-            with pytest.raises(ConnectionError):
-                await agent._call_llm(messages=[{"role": "user", "content": "hi"}])
-        finally:
-            base_mod._llm_circuit_breaker._state = original_state
+        with pytest.raises(ConnectionError):
+            await agent._call_llm(messages=[{"role": "user", "content": "hi"}])
+        agent.llm_client.create_message.assert_not_called()
 
     @pytest.mark.asyncio
     async def test_persist_metrics_success(self, agent):
