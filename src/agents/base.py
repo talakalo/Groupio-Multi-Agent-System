@@ -71,10 +71,6 @@ class CircuitBreaker:
 TRANSIENT_ERRORS = (TimeoutError, ConnectionError, OSError)
 
 
-# Module-level circuit breaker for LLM calls
-_llm_circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
-
-
 class LLMResponseCache:
     """Semantic cache for LLM responses using Redis.
 
@@ -155,6 +151,8 @@ class BaseAgent(ABC):
     def __init__(self, config: AgentConfig) -> None:
         self.config = config
         self.llm_client = get_llm_client()
+        # An upstream failure in one specialist must not disable other agents.
+        self._llm_circuit_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=60.0)
         self.rag = get_rag_pipeline() if config.rag_enabled else None
         self._metrics: dict[str, int] = {"calls": 0, "errors": 0, "tokens": 0}
         self._last_token_usage_available = False
@@ -238,7 +236,7 @@ class BaseAgent(ABC):
         Includes retry with exponential backoff for transient errors
         and circuit breaker to prevent cascading failures.
         """
-        if _llm_circuit_breaker.is_open:
+        if self._llm_circuit_breaker.is_open:
             logger.warning("LLM circuit breaker is open, failing fast for agent %s", self.config.name)
             raise ConnectionError("LLM service circuit breaker is open")
 
@@ -260,7 +258,7 @@ class BaseAgent(ABC):
                 tools=tools,
             )
 
-            _llm_circuit_breaker.record_success()
+            self._llm_circuit_breaker.record_success()
 
             # Cache the response (only for non-personalized agents)
             if use_cache:
@@ -274,7 +272,7 @@ class BaseAgent(ABC):
 
             return response
         except TRANSIENT_ERRORS:
-            _llm_circuit_breaker.record_failure()
+            self._llm_circuit_breaker.record_failure()
             raise
         except Exception as exc:
             # Permanent errors: don't retry, but track
@@ -345,7 +343,7 @@ class BaseAgent(ABC):
         output_schema: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Call Claude API expecting structured JSON output."""
-        if _llm_circuit_breaker.is_open:
+        if self._llm_circuit_breaker.is_open:
             raise ConnectionError("LLM service circuit breaker is open")
         try:
             response = await self.llm_client.create_structured_output(
@@ -359,10 +357,10 @@ class BaseAgent(ABC):
             used_tokens = int(usage.get("input_tokens", 0) or 0) + int(usage.get("output_tokens", 0) or 0)
             self._metrics["tokens"] += used_tokens
             self._last_token_usage_available = "input_tokens" in usage or "output_tokens" in usage
-            _llm_circuit_breaker.record_success()
+            self._llm_circuit_breaker.record_success()
             return response
         except TRANSIENT_ERRORS:
-            _llm_circuit_breaker.record_failure()
+            self._llm_circuit_breaker.record_failure()
             raise
 
     def _get_last_user_message(self, state: AgentState) -> str:
