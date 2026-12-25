@@ -38,7 +38,7 @@
 
 ### AI Agents
 
-- [ ] **AGENT-01**: Each of the 11 LangGraph agents has an isolated circuit breaker so one agent's LLM failure does not take down the others
+- [x] **AGENT-01**: Each of the 11 LangGraph agents has an isolated circuit breaker so one agent's LLM failure does not take down the others
 - [ ] **AGENT-02**: Vetting agent cache is invalidated when contractor uploads new documents (no stale vetting decisions served)
 - [ ] **AGENT-03**: actions_taken list in AgentState is bounded (sliding window or summarization) to prevent Claude context overflow in long conversations
 - [ ] **AGENT-04**: Matching agent Qdrant queries include building-level contractor exclusion filter
@@ -103,7 +103,7 @@
 | UX-02 | Phase 7: Resident & Contractor UX | — |
 | UX-03 | Phase 7: Resident & Contractor UX | — |
 | UX-04 | Phase 7: Resident & Contractor UX | — |
-| AGENT-01 | Phase 6: AI Agent Hardening | — |
+| AGENT-01 | Phase 6: AI Agent Hardening | Locally verified on feature branch; [evidence](../docs/AGENT_HARDENING_PROGRESS.md); merge and release pending |
 | AGENT-02 | Phase 6: AI Agent Hardening | — |
 | AGENT-03 | Phase 6: AI Agent Hardening | — |
 | AGENT-04 | Phase 6: AI Agent Hardening | — |
