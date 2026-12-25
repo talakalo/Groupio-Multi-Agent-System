@@ -15,11 +15,7 @@ class TestLLMErrorScenarios:
     @pytest.mark.asyncio
     async def test_llm_timeout_triggers_retry(self):
         """LLM timeout should be retried with backoff."""
-        from src.agents.base import AgentConfig, BaseAgent, _llm_circuit_breaker
-
-        # Reset circuit breaker state
-        _llm_circuit_breaker._failure_count = 0
-        _llm_circuit_breaker._state = "closed"
+        from src.agents.base import AgentConfig, BaseAgent
 
         config = AgentConfig(
             name="test",
@@ -32,7 +28,9 @@ class TestLLMErrorScenarios:
             async def _run_impl(self, state):
                 return state
 
-        agent = TestAgent(config)
+        # These are provider-independent unit tests. Never initialize a real SDK client.
+        with patch("src.agents.base.get_llm_client", return_value=MagicMock()):
+            agent = TestAgent(config)
 
         # Mock LLM client to raise TimeoutError then succeed
         call_count = 0
@@ -54,10 +52,7 @@ class TestLLMErrorScenarios:
     @pytest.mark.asyncio
     async def test_llm_permanent_error_not_retried(self):
         """Non-transient errors should not be retried."""
-        from src.agents.base import AgentConfig, BaseAgent, _llm_circuit_breaker
-
-        _llm_circuit_breaker._failure_count = 0
-        _llm_circuit_breaker._state = "closed"
+        from src.agents.base import AgentConfig, BaseAgent
 
         config = AgentConfig(
             name="test",
@@ -70,7 +65,9 @@ class TestLLMErrorScenarios:
             async def _run_impl(self, state):
                 return state
 
-        agent = TestAgent(config)
+        # These are provider-independent unit tests. Never initialize a real SDK client.
+        with patch("src.agents.base.get_llm_client", return_value=MagicMock()):
+            agent = TestAgent(config)
 
         call_count = 0
 
